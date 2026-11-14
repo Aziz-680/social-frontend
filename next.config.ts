@@ -14,13 +14,18 @@ const nextConfig = {
     return [{ source: "/:path*", headers: securityHeaders }];
   },
   async rewrites() {
-    // When a public API URL is configured, the browser talks directly to the API.
-    // The local rewrite is only the development default.
-    if (process.env.NEXT_PUBLIC_API_URL) return [];
+    const configuredApiUrl = process.env.NEXT_PUBLIC_API_URL?.replace(/\/+$/, "");
+    let apiBase = "http://localhost:3000/api";
+    if (configuredApiUrl) {
+      apiBase = configuredApiUrl.endsWith("/api")
+        ? configuredApiUrl
+        : `${configuredApiUrl}/api`;
+    }
+
     return [
       {
         source: '/api/:path*',
-        destination: 'http://localhost:3000/api/:path*',
+        destination: `${apiBase}/:path*`,
       },
     ];
   },

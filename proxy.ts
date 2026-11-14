@@ -2,13 +2,8 @@ import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 
 export function proxy(request: NextRequest) {
-  // In production the HttpOnly auth cookie belongs to the API subdomain, so it
-  // is not included in requests to the frontend subdomain. Protected pages
-  // validate the session through the API client instead.
-  if (process.env.NEXT_PUBLIC_API_URL) {
-    return NextResponse.next();
-  }
-
+  // REST requests go through the same-origin /api rewrite, so the HttpOnly
+  // auth cookie is scoped to the frontend host and can guard protected pages.
   const token = request.cookies.get('token')?.value;
   const path = request.nextUrl.pathname;
 

@@ -4,8 +4,9 @@ import { toast } from "sonner";
 let sessionExpirationHandled = false;
 
 export const apiClient = axios.create({
-  // Use the configured API origin in production; local development keeps the Next.js proxy.
-  baseURL: process.env.NEXT_PUBLIC_API_URL || "/api",
+  // Keep REST requests same-origin so browsers don't block the auth cookie as third-party.
+  // next.config.ts proxies /api to the configured backend in production.
+  baseURL: "/api",
   withCredentials: true,
 });
 
