@@ -7,7 +7,6 @@ import type { User } from "@/lib/types";
 import { getUserId, getUserName } from "@/lib/types";
 import Avatar from "./Avatar";
 import Icon from "./Icon";
-import UserStatus from "./UserStatus";
 import ChatMiniMenu from "./ChatMiniMenu";
 
 export default function RightSidebar({ user }: { user: User | null }) {
@@ -20,7 +19,7 @@ export default function RightSidebar({ user }: { user: User | null }) {
       friendService.getFriends()
         .then((people) => {
           if (!active) return;
-          setFriends([...people].sort((a, b) => Number(b.status === "active") - Number(a.status === "active")));
+          setFriends(people);
           setError("");
         })
         .catch(() => {
@@ -62,8 +61,8 @@ export default function RightSidebar({ user }: { user: User | null }) {
               {friends.slice(0, 8).map((friend) => (
                 <li className="contact-row" key={getUserId(friend)}>
                   <Link href={`/profile/${getUserId(friend)}`} className="connection-link">
-                    <span className="contact-avatar"><Avatar user={friend} size="small" /><i className={`contact-presence${friend.status === "active" ? " online" : ""}`} /></span>
-                    <span className="connection-link-details"><span>{getUserName(friend)}</span><UserStatus status={friend.status} /></span>
+                    <span className="contact-avatar"><Avatar user={friend} size="small" /></span>
+                    <span className="connection-link-details"><span>{getUserName(friend)}</span></span>
                   </Link>
                   <button
                     type="button"

@@ -32,7 +32,7 @@ export type NotificationItem = {
   actorId: string | User;
   postId?: string | Pick<Post, "_id" | "content" | "media" | "isRepost" | "originalPostId">;
   conversationId?: string;
-  type: "reaction" | "comment" | "share" | "message";
+  type: "reaction" | "comment" | "share" | "message" | "friend_request";
   reactionType?: ReactionType;
   commentPreview?: string;
   messagePreview?: string;
@@ -46,7 +46,10 @@ export type ChatMessage = {
   senderId: string | User;
   text: string;
   attachments?: ChatAttachment[];
+  clientMessageId?: string | null;
+  deliveredAt: string | null;
   readAt: string | null;
+  localStatus?: "sending";
   createdAt: string;
   updatedAt?: string;
 };

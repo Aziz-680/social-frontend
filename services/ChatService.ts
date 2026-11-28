@@ -13,6 +13,12 @@ export type MessagePage = {
   nextBefore: string | null;
 };
 
+export function createClientMessageId() {
+  return typeof crypto !== "undefined" && "randomUUID" in crypto
+    ? crypto.randomUUID()
+    : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+}
+
 class ChatService {
   private socketInstance = io(
     socketUrl,
@@ -50,13 +56,16 @@ class ChatService {
     conversationId: string,
     text: string,
     attachment?: File,
+    clientMessageId?: string,
   ): Promise<ChatMessage> {
     const body = attachment ? new FormData() : { text };
     if (body instanceof FormData && attachment) {
       body.append("text", text);
       body.append("attachment", attachment);
     }
-    const response = await apiClient.post(`/chat/conversations/${conversationId}/messages`, body);
+    const response = await apiClient.post(`/chat/conversations/${conversationId}/messages`, body, {
+      headers: clientMessageId ? { "x-client-message-id": clientMessageId } : undefined,
+    });
     return response.data.data;
   }
 

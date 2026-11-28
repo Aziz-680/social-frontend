@@ -7,7 +7,6 @@ import { getUserId, getUserName } from "@/lib/types";
 import { notifyError, notifySuccess } from "@/lib/notifications";
 import Avatar from "./Avatar";
 import Icon from "./Icon";
-import UserStatus from "./UserStatus";
 
 type FriendRequestsModalProps = {
   isOpen: boolean;
@@ -26,11 +25,20 @@ export default function FriendRequestsModal({
 
   useEffect(() => {
     if (!isOpen) return;
-    friendService
-      .getPendingRequests()
-      .then(setRequests)
-      .catch(() => setError("Friend requests couldn't be loaded. Please try again."))
-      .finally(() => setIsLoading(false));
+    let active = true;
+    const loadRequests = () => {
+      setIsLoading(true);
+      friendService.getPendingRequests()
+        .then((items) => { if (active) setRequests(items); })
+        .catch(() => { if (active) setError("Friend requests couldn't be loaded. Please try again."); })
+        .finally(() => { if (active) setIsLoading(false); });
+    };
+    loadRequests();
+    window.addEventListener("social:friend-request-received", loadRequests);
+    return () => {
+      active = false;
+      window.removeEventListener("social:friend-request-received", loadRequests);
+    };
   }, [isOpen]);
 
   if (!isOpen) return null;
@@ -95,7 +103,6 @@ export default function FriendRequestsModal({
                 <Avatar user={request} />
                 <div className="request-person">
                   <strong>{getUserName(request)}</strong>
-                  <UserStatus status={request.status} />
                   <span>Would like to connect</span>
                 </div>
                 <div className="request-actions">

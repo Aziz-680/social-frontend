@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { toast } from "sonner";
 import chatService from "@/services/ChatService";
-import type { ChatMessage, User } from "@/lib/types";
+import type { ChatMessage, NotificationItem, User } from "@/lib/types";
 import { getUserId, getUserName } from "@/lib/types";
 
 export default function ChatNotifications({ user, active }: { user: User | null; active: boolean }) {
@@ -35,6 +35,7 @@ export default function ChatNotifications({ user, active }: { user: User | null;
     const handleMessage = (message: ChatMessage) => {
       window.dispatchEvent(new CustomEvent("social:chat-inbox-updated", { detail: message }));
       const senderId = getUserId(message.senderId);
+      if (senderId !== user._id) socket.emit("chat:delivered", { messageId: message._id });
       if (senderId === user._id || activeConversationRef.current === message.conversationId) return;
 
       const sender = typeof message.senderId === "object" ? getUserName(message.senderId) : "New message";
@@ -64,11 +65,34 @@ export default function ChatNotifications({ user, active }: { user: User | null;
       }
     };
 
+    const handleNotification = (notification: NotificationItem) => {
+      window.dispatchEvent(new CustomEvent("social:notification-created", { detail: notification }));
+      if (notification.type === "friend_request") {
+        window.dispatchEvent(new CustomEvent("social:friend-request-received", { detail: notification }));
+      }
+      if (notification.type === "message") return;
+
+      const actor = typeof notification.actorId === "string" ? "Someone" : getUserName(notification.actorId);
+      const message = notification.type === "friend_request"
+        ? `${actor} sent you a connection request.`
+        : notification.type === "reaction"
+        ? `${actor} reacted to your post.`
+        : notification.type === "comment"
+        ? `${actor} commented on your post.`
+        : `${actor} shared your post.`;
+      toast(message, {
+        duration: 6000,
+        action: { label: "View", onClick: () => router.push(notification.type === "friend_request" ? "/friends" : "/feed") },
+      });
+    };
+
     socket.on("chat:inbox:new-message", handleMessage);
+    socket.on("notification:new", handleNotification);
     if (!socket.connected) socket.connect();
 
     return () => {
       socket.off("chat:inbox:new-message", handleMessage);
+      socket.off("notification:new", handleNotification);
       socket.disconnect();
     };
   }, [active, router, user]);

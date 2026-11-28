@@ -9,7 +9,6 @@ import authService from "@/services/AuthService";
 import friendService from "@/services/FriendService";
 import PostCard from "@/components/PostCard";
 import Avatar from "@/components/Avatar";
-import UserStatus from "@/components/UserStatus";
 import { notifyError, notifySuccess } from "@/lib/notifications";
 
 export default function PublicUserProfilePage({ params }: { params: Promise<{ userId: string }> }) {
@@ -103,7 +102,6 @@ export default function PublicUserProfilePage({ params }: { params: Promise<{ us
             <h2 className="text-3xl font-extrabold text-gray-900 dark:text-white">
               {profileUser.firstName} {profileUser.lastName}
             </h2>
-            <UserStatus status={profileUser.status} />
             <p className="text-gray-500 dark:text-gray-400 mt-1">{profileUser.email}</p>
           </div>
 

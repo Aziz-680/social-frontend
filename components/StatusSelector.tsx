@@ -54,9 +54,10 @@ export default function StatusSelector({
         onClick={() => setIsOpen((open) => !open)}
         disabled={isUpdating}
         aria-expanded={isOpen}
+        aria-label={`Set your status${currentStatus ? `: ${STATUS_OPTIONS.find((option) => option.value === currentStatus)?.label ?? currentStatus}` : ""}`}
+        title={`Current status: ${STATUS_OPTIONS.find((option) => option.value === currentStatus)?.label ?? "Active"}`}
       >
-        <span className={`status-dot status-${currentStatus.replaceAll(" ", "-")}`} />
-        <span>{STATUS_OPTIONS.find((option) => option.value === currentStatus)?.label ?? "Active"}</span>
+        <span className={`status-dot status-${currentStatus.replaceAll(" ", "-")}`} aria-hidden="true" />
         <Icon name="chevron" />
       </button>
       {isOpen && (

@@ -9,7 +9,6 @@ import { getUserId, getUserName } from "@/lib/types";
 import { notifyError } from "@/lib/notifications";
 import Avatar from "./Avatar";
 import Icon from "./Icon";
-import UserStatus from "./UserStatus";
 
 function otherUser(conversation: ChatConversation, userId: string): User | undefined {
   const participant = conversation.participants.find((item) => getUserId(item) !== userId);
@@ -174,7 +173,7 @@ export default function ChatMiniMenu({ user }: { user: User | null }) {
                 <>
                   <button type="button" className="chat-mini-back" onClick={() => setSelectedId("")} aria-label="Back to conversations"><Icon name="back" /></button>
                   <Avatar user={selectedPerson} size="small" />
-                  <div className="chat-mini-selected-person"><h2>{getUserName(selectedPerson)}</h2><UserStatus status={selectedPerson.status} /></div>
+                  <div className="chat-mini-selected-person"><h2>{getUserName(selectedPerson)}</h2></div>
                 </>
               ) : <div><h2>Messages</h2><span>{unreadCount ? `${unreadCount} unread` : "Your recent conversations"}</span></div>}
               <button type="button" className="chat-mini-close" aria-label="Close" onClick={() => setOpen(false)}><Icon name="close" /></button>
@@ -215,7 +214,6 @@ export default function ChatMiniMenu({ user }: { user: User | null }) {
                     <Avatar user={person} size="medium" />
                     <span className="chat-mini-item-copy">
                       <strong>{getUserName(person)}</strong>
-                      <UserStatus status={person?.status} />
                       <small>{own ? "You: " : ""}{message?.text || (message?.attachments?.length ? "Attachment" : "Start a conversation")}</small>
                     </span>
                     {conversation.unreadCount > 0 && <i className="chat-mini-unread-dot" aria-label="Unread" />}

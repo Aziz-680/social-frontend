@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent, KeyboardEvent } from "react";
 import { useRouter } from "next/navigation";
-import chatService from "@/services/ChatService";
+import chatService, { createClientMessageId } from "@/services/ChatService";
 import authService from "@/services/AuthService";
 import userService from "@/services/UserService";
 import type { ChatConversation, ChatMessage, User } from "@/lib/types";
@@ -11,7 +11,6 @@ import { getUserId, getUserName } from "@/lib/types";
 import { notifyError } from "@/lib/notifications";
 import Avatar from "./Avatar";
 import Icon from "./Icon";
-import UserStatus from "./UserStatus";
 
 type ConnectionState = "connecting" | "connected" | "disconnected";
 
@@ -34,6 +33,19 @@ function formatTime(value?: string | null) {
 }
 
 function addMessage(messages: ChatMessage[], incoming: ChatMessage) {
+  const existingIndex = incoming.clientMessageId
+    ? messages.findIndex((message) => message.clientMessageId === incoming.clientMessageId)
+    : -1;
+  if (existingIndex >= 0) {
+    const updated = [...messages];
+    const existing = updated[existingIndex];
+    updated[existingIndex] = {
+      ...incoming,
+      deliveredAt: existing.deliveredAt ?? incoming.deliveredAt,
+      readAt: existing.readAt ?? incoming.readAt,
+    };
+    return updated.sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
+  }
   if (messages.some((message) => message._id === incoming._id)) return messages;
   return [...messages, incoming].sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
 }
@@ -170,6 +182,11 @@ export default function Messenger() {
         ? { ...message, readAt: receipt.readAt }
         : message));
     };
+    const handleDelivered = (receipt: { messageId: string; deliveredAt: string }) => {
+      setMessages((current) => current.map((message) => message._id === receipt.messageId
+        ? { ...message, deliveredAt: receipt.deliveredAt }
+        : message));
+    };
 
     socket.on("connect", handleConnect);
     socket.on("disconnect", handleDisconnect);
@@ -178,6 +195,7 @@ export default function Messenger() {
     socket.on("chat:inbox:new-message", handleMessage);
     socket.on("chat:typing", handleTyping);
     socket.on("chat:read", handleRead);
+    socket.on("chat:delivered", handleDelivered);
     if (socket.connected) handleConnect();
     else socket.connect();
 
@@ -189,6 +207,7 @@ export default function Messenger() {
       socket.off("chat:inbox:new-message", handleMessage);
       socket.off("chat:typing", handleTyping);
       socket.off("chat:read", handleRead);
+      socket.off("chat:delivered", handleDelivered);
       if (typingTimeoutRef.current) window.clearTimeout(typingTimeoutRef.current);
     };
   }, [currentUser, refreshConversations, selectedId]);
@@ -323,18 +342,50 @@ export default function Messenger() {
   const sendMessage = async (event?: FormEvent) => {
     event?.preventDefault();
     const text = draft.trim();
-    if (!selectedId || (!text && !attachment) || isSending) return;
+    if (!selectedId || !currentUser || (!text && !attachment)) return;
+    const conversationId = selectedId;
+    const selectedAttachment = attachment;
+    const clientMessageId = createClientMessageId();
+    const temporaryId = `temp:${clientMessageId}`;
+    const attachmentPreview = selectedAttachment ? [{
+      url: URL.createObjectURL(selectedAttachment),
+      name: selectedAttachment.name,
+      mimeType: selectedAttachment.type || "application/octet-stream",
+      size: selectedAttachment.size,
+    }] : [];
+    const optimisticMessage: ChatMessage = {
+      _id: temporaryId,
+      clientMessageId,
+      conversationId,
+      senderId: currentUser,
+      text,
+      attachments: attachmentPreview,
+      deliveredAt: null,
+      readAt: null,
+      createdAt: new Date().toISOString(),
+      localStatus: "sending",
+    };
+    setMessages((current) => addMessage(current, optimisticMessage));
+    setDraft("");
+    setAttachment(null);
+    if (attachmentInputRef.current) attachmentInputRef.current.value = "";
+    isNearBottomRef.current = true;
     setIsSending(true);
     emitTyping(false);
     try {
-      const message = await chatService.sendMessage(selectedId, text, attachment ?? undefined);
-      setMessages((current) => addMessage(current, message));
-      setDraft("");
-      setAttachment(null);
-      if (attachmentInputRef.current) attachmentInputRef.current.value = "";
-      isNearBottomRef.current = true;
+      const message = await chatService.sendMessage(conversationId, text, selectedAttachment ?? undefined, clientMessageId);
+      if (selectedAttachment && attachmentPreview[0]) URL.revokeObjectURL(attachmentPreview[0].url);
+      setMessages((current) => current.some((item) => item._id === temporaryId || item.clientMessageId === clientMessageId)
+        ? addMessage(current, message)
+        : current);
       void refreshConversations();
     } catch (error: unknown) {
+      if (selectedAttachment && attachmentPreview[0]) URL.revokeObjectURL(attachmentPreview[0].url);
+      setMessages((current) => current.filter((message) => message._id !== temporaryId));
+      if (selectedId === conversationId) {
+        setDraft((current) => current || text);
+        if (selectedAttachment) setAttachment((current) => current || selectedAttachment);
+      }
       notifyError(error, "Your message couldn't be sent.");
     } finally {
       setIsSending(false);
@@ -429,7 +480,6 @@ export default function Messenger() {
                 <span className="messenger-avatar-wrap"><Avatar user={person} size="large" /></span>
                 <span className="messenger-conversation-copy">
                   <span className="messenger-conversation-title"><strong>{getUserName(person)}</strong><time>{formatTime(conversation.lastMessageAt)}</time></span>
-                  <UserStatus status={person?.status} />
                   <span className="messenger-conversation-preview">
                     {isOwnLastMessage ? "You: " : ""}{lastMessage?.text || (lastMessage?.attachments?.length ? "Attachment" : "Start a conversation")}
                   </span>
@@ -450,7 +500,7 @@ export default function Messenger() {
               <Avatar user={selectedPerson} size="medium" />
               <div className="messenger-thread-person">
                 <strong>{getUserName(selectedPerson)}</strong>
-                {typingUserId ? <span>Typing…</span> : <UserStatus status={selectedPerson.status} />}
+                {typingUserId ? <span>Typing…</span> : null}
               </div>
               <button type="button" className="messenger-icon-button" aria-label="Open profile" onClick={() => router.push(`/profile/${selectedPerson._id}`)}><Icon name="user" /></button>
             </header>
@@ -481,7 +531,7 @@ export default function Messenger() {
                           </a>
                         ))}
                       </div>}
-                      {own && index === messages.length - 1 && <span className="messenger-message-status">{message.readAt ? "Seen" : "Sent"}</span>}
+                      {own && index === messages.length - 1 && <span className="messenger-message-status">{message.readAt ? "Seen" : message.localStatus === "sending" ? "Sending…" : message.deliveredAt ? "Delivered" : "Sent"}</span>}
                     </div>
                     <time className="messenger-message-time" title={new Date(message.createdAt).toLocaleString()}>{formatTime(message.createdAt)}</time>
                   </div>

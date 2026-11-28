@@ -9,7 +9,6 @@ import { getUserId, getUserName } from "@/lib/types";
 import { notifyError, notifySuccess } from "@/lib/notifications";
 import Avatar from "./Avatar";
 import Icon from "./Icon";
-import UserStatus from "./UserStatus";
 
 type PostCardProps = {
   post: Post;
@@ -42,6 +41,7 @@ export default function PostCard({
   const [editingComment, setEditingComment] = useState<string | null>(null);
   const [editingCommentText, setEditingCommentText] = useState("");
   const [commentsOpen, setCommentsOpen] = useState(false);
+  const [reactionsOpen, setReactionsOpen] = useState(false);
   const [isReactionMenuOpen, setIsReactionMenuOpen] = useState(false);
   const [isPrivacyMenuOpen, setIsPrivacyMenuOpen] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -50,10 +50,23 @@ export default function PostCard({
 
   const author = typeof post.userId === "object" ? post.userId : undefined;
   const isOwner = getUserId(post.userId) === currentUser?._id;
-  const currentReaction = post.reactions?.find(
+  const reactionEntries = post.reactions?.length
+    ? post.reactions
+    : (post.likes ?? []).map((userId) => ({ userId, type: "like" as const }));
+  const currentReaction = reactionEntries.find(
     (reaction) => getUserId(reaction.userId) === currentUser?._id,
   )?.type;
-  const reactionCount = post.reactions?.length ?? post.likes?.length ?? 0;
+  const reactionCount = reactionEntries.length;
+  const groupedReactions = reactionTypes
+    .map((reaction) => ({
+      ...reaction,
+      users: reactionEntries.filter((entry) => entry.type === reaction.type),
+    }))
+    .filter((group) => group.users.length > 0);
+  const namedReactors = reactionEntries
+    .slice(0, 2)
+    .map((entry) => typeof entry.userId === "object" ? entry.userId : undefined)
+    .filter((person): person is User => Boolean(person));
   const comments = post.comments ?? [];
   const original = typeof post.originalPostId === "object" ? post.originalPostId : undefined;
   const date = new Date(post.createdAt);
@@ -194,7 +207,6 @@ export default function PostCard({
           <Avatar user={author} />
           <span>
             <strong>{getUserName(author)}</strong>
-            <UserStatus status={author?.status} />
             <small>{timestamp} <span aria-hidden="true">·</span> {post.privacy.replace("_", " ")}</small>
           </span>
         </Link>
@@ -288,11 +300,83 @@ export default function PostCard({
       )}
 
       <div className="post-stats">
-        <span>{reactionCount} {reactionCount === 1 ? "reaction" : "reactions"}</span>
+        {reactionCount > 0 ? (
+          <div className="post-reaction-summary">
+            <button
+              type="button"
+              className="post-reaction-icons"
+              onClick={() => setReactionsOpen(true)}
+              aria-label={`View all ${reactionCount} reactions`}
+            >
+              {groupedReactions.slice(0, 3).map((group) => (
+                <span key={group.type} title={`${group.label}: ${group.users.length}`}>{group.emoji}</span>
+              ))}
+            </button>
+            <span className="post-reaction-people">
+              {namedReactors.length > 0 ? (
+                <>
+                  <span>Reacted by </span>
+                  {namedReactors.map((person, index) => (
+                    <span key={person._id}>
+                      {index > 0 && (index === namedReactors.length - 1 && reactionCount <= 2 ? " and " : ", ")}
+                      <Link href={`/profile/${person._id}`}>{getUserName(person)}</Link>
+                    </span>
+                  ))}
+                  {reactionCount > namedReactors.length && (
+                    <>
+                      {namedReactors.length > 1 ? ", " : " and "}
+                      <button type="button" onClick={() => setReactionsOpen(true)}>
+                        {reactionCount - namedReactors.length} {reactionCount - namedReactors.length === 1 ? "other" : "others"}
+                      </button>
+                    </>
+                  )}
+                </>
+              ) : (
+                <button type="button" onClick={() => setReactionsOpen(true)}>
+                  {reactionCount} {reactionCount === 1 ? "reaction" : "reactions"}
+                </button>
+              )}
+            </span>
+          </div>
+        ) : <span />}
         <button onClick={() => setCommentsOpen((open) => !open)}>
           {comments.length} {comments.length === 1 ? "comment" : "comments"}
         </button>
       </div>
+
+      {reactionsOpen && (
+        <div className="modal-backdrop" role="presentation" onMouseDown={(event) => {
+          if (event.target === event.currentTarget) setReactionsOpen(false);
+        }}>
+          <section className="request-modal reaction-details-modal" role="dialog" aria-modal="true" aria-labelledby={`reaction-title-${post._id}`}>
+            <div className="modal-heading">
+              <div>
+                <h2 id={`reaction-title-${post._id}`}>{reactionCount} {reactionCount === 1 ? "reaction" : "reactions"}</h2>
+                <p>People who reacted to this post</p>
+              </div>
+              <button type="button" className="icon-button" onClick={() => setReactionsOpen(false)} aria-label="Close reactions">
+                <Icon name="close" />
+              </button>
+            </div>
+            <div className="reaction-details-list">
+              {reactionEntries.map((reaction, index) => {
+                const person = typeof reaction.userId === "object" ? reaction.userId : undefined;
+                const reactionInfo = reactionTypes.find(({ type }) => type === reaction.type);
+                const personId = getUserId(reaction.userId);
+                return (
+                  <div className="reaction-details-row" key={`${personId}-${index}`}>
+                    <Avatar user={person} size="small" />
+                    <Link href={personId ? `/profile/${personId}` : "/profile"} onClick={() => setReactionsOpen(false)}>
+                      {getUserName(person)}
+                    </Link>
+                    <span aria-label={reactionInfo?.label}>{reactionInfo?.emoji ?? "👍"}</span>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        </div>
+      )}
 
       <div className="post-actions">
         <div
@@ -377,14 +461,23 @@ export default function PostCard({
               const commentReaction = comment.reactions?.find(
                 (reaction) => getUserId(reaction.userId) === currentUser?._id,
               );
+              const commentReactionCount = comment.reactions?.length ?? 0;
+              const commentReactors = (comment.reactions ?? [])
+                .slice(0, 2)
+                .map((reaction) => typeof reaction.userId === "object" ? reaction.userId : undefined)
+                .filter((person): person is User => Boolean(person));
+              const commenterId = getUserId(comment.userId);
 
               return (
                 <article className="comment-row" key={comment._id}>
                   <Avatar user={commenter} size="small" />
                   <div className="comment-body">
                     <div className="comment-bubble">
-                      <strong>{getUserName(commenter)}</strong>
-                      <UserStatus status={commenter?.status} />
+                      <div className="comment-author-line">
+                        <Link className="comment-author-link" href={commenterId ? `/profile/${commenterId}` : "/profile"}>
+                          {getUserName(commenter)}
+                        </Link>
+                      </div>
                       {editingComment === comment._id ? (
                         <textarea
                           value={editingCommentText}
@@ -394,6 +487,17 @@ export default function PostCard({
                         />
                       ) : (
                         <p>{comment.content}</p>
+                      )}
+                      {commentReactionCount > 0 && (
+                        <div className="comment-reaction-summary">
+                          <span>{comment.reactions?.map((reaction) => reactionTypes.find(({ type }) => type === reaction.type)?.emoji ?? "👍").slice(0, 3).join(" ")}</span>
+                          {commentReactors.length > 0 ? commentReactors.map((person, index) => (
+                            <span key={person._id}>
+                              {index > 0 ? ", " : " · "}
+                              <Link href={`/profile/${person._id}`}>{getUserName(person)}</Link>
+                            </span>
+                          )) : <span> · {commentReactionCount}</span>}
+                        </div>
                       )}
                     </div>
                     <div className="comment-actions">
@@ -415,7 +519,7 @@ export default function PostCard({
                         onClick={() => void reactToComment(comment._id, commentReaction?.type ?? "like")}
                         aria-label={commentReaction ? "Remove your comment reaction" : "Like this comment"}
                       >
-                        {commentReaction ? "Liked" : "Like"}
+                        {commentReaction ? "Liked" : "Like"}{commentReactionCount > 0 ? ` · ${commentReactionCount}` : ""}
                       </button>
                     </div>
                   </div>

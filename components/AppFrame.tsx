@@ -8,7 +8,6 @@ import userService from "@/services/UserService";
 import type { User } from "@/lib/types";
 import Avatar from "./Avatar";
 import ChatNotifications from "./ChatNotifications";
-import UserStatus from "./UserStatus";
 import Icon from "./Icon";
 import Navbar from "./Navbar";
 import RightSidebar from "./RightSidebar";
@@ -66,7 +65,6 @@ export default function AppFrame({ children }: { children: ReactNode }) {
               <Link href="/profile" className="rail-profile-person">
                 <Avatar user={user} size="medium" />
                 <strong>{user ? `${user.firstName} ${user.lastName}` : "Your profile"}</strong>
-                <UserStatus status={user?.status} />
                 <span>{profileUnavailable ? "Profile details unavailable" : "View your profile"}</span>
               </Link>
             </section>

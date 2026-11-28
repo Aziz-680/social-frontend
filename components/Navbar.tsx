@@ -13,7 +13,6 @@ import Icon from "./Icon";
 import NotificationCenter from "./NotificationCenter";
 import StatusSelector from "./StatusSelector";
 import ThemeToggle from "./ThemeToggle";
-import UserStatus from "./UserStatus";
 
 const publicRoutes = ["/", "/login", "/register"];
 
@@ -125,7 +124,7 @@ export default function Navbar() {
                 aria-label="Open your profile"
               >
                 <Avatar user={user} size="small" />
-                <span className="account-name-status"><span>{user.firstName}</span><UserStatus status={user.status} /></span>
+                <span className="account-name-status">{user.firstName}</span>
               </Link>
             )}
             <button
@@ -146,7 +145,6 @@ export default function Navbar() {
       </div>
       {user && (
         <div className="floating-status-control" aria-label="Your status">
-          <span className="floating-status-label">Status</span>
           <StatusSelector
             currentStatus={user.status}
             onStatusChange={(status) => setUser((current) => current ? { ...current, status } : current)}

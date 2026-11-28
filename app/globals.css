@@ -56,7 +56,7 @@ img {
   flex: 0 0 auto;
   align-items: center;
   justify-content: center;
-  overflow: hidden;
+  overflow: visible;
   border-radius: 50%;
   background: var(--blue-pale);
   color: var(--blue-strong);
@@ -84,14 +84,16 @@ img {
 .avatar img {
   width: 100%;
   height: 100%;
+  overflow: hidden;
+  border-radius: 50%;
   object-fit: cover;
 }
 
 .avatar-status-dot {
   position: absolute;
   z-index: 1;
-  right: 0;
-  bottom: 0;
+  right: -1px;
+  bottom: -1px;
   width: 12px;
   height: 12px;
   border: 2px solid var(--surface);
@@ -1011,6 +1013,99 @@ p {
   text-decoration: underline;
 }
 
+.post-reaction-summary,
+.post-reaction-people {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+}
+
+.post-reaction-summary {
+  gap: 7px;
+}
+
+.post-reaction-icons {
+  padding: 0;
+  display: flex;
+  flex: 0 0 auto;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.post-reaction-icons span {
+  width: 21px;
+  height: 21px;
+  display: grid;
+  place-items: center;
+  margin-left: -4px;
+  border: 2px solid var(--surface);
+  border-radius: 50%;
+  background: var(--surface);
+  font-size: 15px;
+}
+
+.post-reaction-icons span:first-child {
+  margin-left: 0;
+}
+
+.post-reaction-people {
+  flex-wrap: wrap;
+  gap: 0 3px;
+  color: var(--muted);
+}
+
+.post-reaction-people a,
+.post-reaction-people button,
+.comment-reaction-summary a {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  text-decoration: none;
+}
+
+.post-reaction-people a:hover,
+.post-reaction-people button:hover,
+.comment-reaction-summary a:hover {
+  color: var(--blue);
+  text-decoration: underline;
+}
+
+.reaction-details-list {
+  max-height: 430px;
+  padding: 8px 18px 16px;
+  overflow-y: auto;
+}
+
+.reaction-details-row {
+  min-height: 54px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.reaction-details-row + .reaction-details-row {
+  border-top: 1px solid var(--line);
+}
+
+.reaction-details-row a {
+  flex: 1;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.reaction-details-row a:hover {
+  color: var(--blue);
+}
+
+.reaction-details-row > span:last-child {
+  font-size: 18px;
+}
+
 .post-actions {
   min-height: 44px;
   justify-content: space-around;
@@ -1344,10 +1439,40 @@ p {
   font-size: 11px;
 }
 
+.comment-author-line {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-bottom: 2px;
+}
+
+.comment-author-link {
+  color: var(--ink);
+  font-size: 11px;
+  font-weight: 720;
+  text-decoration: none;
+}
+
+.comment-author-link:hover {
+  color: var(--blue);
+  text-decoration: underline;
+}
+
+.comment-author-line .user-status-compact .status-dot {
+  width: 7px;
+  height: 7px;
+}
+
 .comment-bubble p {
   margin: 0;
   overflow-wrap: anywhere;
   font-size: 12px;
+}
+
+.comment-reaction-summary {
+  margin: 4px 0 -3px;
+  color: var(--muted);
+  font-size: 10px;
 }
 
 .comment-actions {

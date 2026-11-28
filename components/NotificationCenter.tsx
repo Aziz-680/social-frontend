@@ -8,7 +8,6 @@ import { getUserName } from "@/lib/types";
 import { notifyError } from "@/lib/notifications";
 import Avatar from "./Avatar";
 import Icon from "./Icon";
-import UserStatus from "./UserStatus";
 
 const reactionLabels: Record<ReactionType, string> = {
   like: "liked",
@@ -29,6 +28,8 @@ function getNotificationMessage(notification: NotificationItem) {
       return "shared your post";
     case "message":
       return "sent you a message";
+    case "friend_request":
+      return "sent you a connection request";
   }
 }
 
@@ -70,6 +71,7 @@ export default function NotificationCenter() {
       setIsOpen(true);
     };
     const refreshFromChat = () => void refreshNotifications();
+    const refreshFromNotification = () => void refreshNotifications();
     const intervalId = window.setInterval(() => void refreshNotifications(), 30_000);
     const refreshOnFocus = () => {
       if (document.visibilityState === "visible") void refreshNotifications();
@@ -78,6 +80,7 @@ export default function NotificationCenter() {
     document.addEventListener("visibilitychange", refreshOnFocus);
     window.addEventListener("social:open-notifications", openFromMobileNav);
     window.addEventListener("social:chat-inbox-updated", refreshFromChat);
+    window.addEventListener("social:notification-created", refreshFromNotification);
     return () => {
       window.clearTimeout(initialRefreshId);
       window.clearInterval(intervalId);
@@ -85,6 +88,7 @@ export default function NotificationCenter() {
       document.removeEventListener("visibilitychange", refreshOnFocus);
       window.removeEventListener("social:open-notifications", openFromMobileNav);
       window.removeEventListener("social:chat-inbox-updated", refreshFromChat);
+      window.removeEventListener("social:notification-created", refreshFromNotification);
     };
   }, [refreshNotifications]);
 
@@ -151,7 +155,7 @@ export default function NotificationCenter() {
             <div className="modal-heading">
               <div>
                 <h2 id="activity-title">Notifications</h2>
-                <p>Messages, reactions, comments, and shares.</p>
+                <p>Messages, connection requests, reactions, comments, and shares.</p>
               </div>
               <div className="notification-heading-actions">
                 {unreadCount > 0 && (
@@ -170,7 +174,7 @@ export default function NotificationCenter() {
               {isLoading ? (
                 <p className="empty-message">Loading notifications…</p>
               ) : notifications.length === 0 ? (
-                <p className="empty-message">No new activity. Messages, reactions, comments, and shares will appear here.</p>
+                <p className="empty-message">No new activity yet. Messages, connection requests, and post activity will appear here.</p>
               ) : notifications.map((notification) => {
                 const actor = typeof notification.actorId === "string" ? undefined : notification.actorId;
                 const post = typeof notification.postId === "string" ? undefined : notification.postId;
@@ -180,7 +184,7 @@ export default function NotificationCenter() {
                   ? notification.commentPreview
                   : post?.content;
                 const postId = getPostId(notification);
-                const notificationHref = notification.type === "message" ? "/messages" : `/feed#post-${postId}`;
+                const notificationHref = notification.type === "message" ? "/messages" : notification.type === "friend_request" ? "/friends" : `/feed#post-${postId}`;
 
                 return (
                   <Link
@@ -193,12 +197,15 @@ export default function NotificationCenter() {
                         window.sessionStorage.setItem("social:open-chat", notification.conversationId);
                         window.dispatchEvent(new CustomEvent("social:open-chat", { detail: notification.conversationId }));
                       }
+                      if (notification.type === "friend_request") {
+                        window.dispatchEvent(new CustomEvent("social:friend-request-received", { detail: notification }));
+                      }
                       setIsOpen(false);
                     }}
                   >
                     <Avatar user={actor} size="small" />
                     <span className="notification-content">
-                      <span><strong>{getUserName(actor)}</strong> <UserStatus status={actor?.status} /> {getNotificationMessage(notification)}</span>
+                      <span><strong>{getUserName(actor)}</strong> {getNotificationMessage(notification)}</span>
                       {preview && <span className="notification-preview">“{preview}”</span>}
                       <time dateTime={notification.createdAt}>{formatNotificationDate(notification.createdAt)}</time>
                     </span>

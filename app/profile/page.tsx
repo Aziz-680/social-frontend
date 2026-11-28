@@ -12,7 +12,6 @@ import Avatar from "@/components/Avatar";
 import Icon from "@/components/Icon";
 import PostCard from "@/components/PostCard";
 import StatusSelector from "@/components/StatusSelector";
-import UserStatus from "@/components/UserStatus";
 
 const emptyPagination: Pagination = { totalItems: 0, currentPage: 0, totalPages: 0, limit: 5 };
 
@@ -252,7 +251,6 @@ export default function ProfilePage() {
             ) : (
               <>
                 <h1>{user ? `${user.firstName} ${user.lastName}` : "Your profile"}</h1>
-                <UserStatus status={user?.status} />
                 <p>{user?.email}</p>
                 <span className="profile-network-note"><Icon name="users" /> A profile for every side of you</span>
               </>
