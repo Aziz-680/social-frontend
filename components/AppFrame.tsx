@@ -28,13 +28,7 @@ export default function AppFrame({ children }: { children: ReactNode }) {
       const updatedUser = (event as CustomEvent<User>).detail;
       if (updatedUser) setUser(updatedUser);
     };
-    const handleStatusUpdated = (event: Event) => {
-      const status = (event as CustomEvent<{ status: string }>).detail?.status;
-      if (status) setUser((current) => current ? { ...current, status } : current);
-    };
-
     window.addEventListener("social:profile-updated", handleProfileUpdated);
-    window.addEventListener("social:status-updated", handleStatusUpdated);
     userService.getProfile().then((profile) => {
       if (active) {
         setUser(profile);
@@ -49,7 +43,6 @@ export default function AppFrame({ children }: { children: ReactNode }) {
     return () => {
       active = false;
       window.removeEventListener("social:profile-updated", handleProfileUpdated);
-      window.removeEventListener("social:status-updated", handleStatusUpdated);
     };
   }, [isPublic]);
 

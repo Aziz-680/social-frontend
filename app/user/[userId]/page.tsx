@@ -94,7 +94,12 @@ export default function PublicUserProfilePage({ params }: { params: Promise<{ us
   return (
     <div className="max-w-4xl mx-auto mt-10 px-4 pb-12">
       <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl shadow-lg overflow-hidden mb-8">
-        <div className="h-48 bg-gradient-to-r from-blue-500 to-indigo-600 w-full"></div>
+        <div className="h-48 bg-gradient-to-r from-blue-500 to-indigo-600 w-full relative overflow-hidden">
+          {profileUser.coverPictures?.[0] && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={profileUser.coverPictures[0]} alt="Profile cover" className="absolute inset-0 w-full h-full object-cover" />
+          )}
+        </div>
         <div className="px-8 pb-8 flex flex-col sm:flex-row gap-6 items-center sm:items-end -mt-16">
           <Avatar user={profileUser} size="large" className="public-user-avatar" />
 

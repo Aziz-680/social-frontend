@@ -4,7 +4,10 @@ export type User = {
   lastName: string;
   email?: string;
   profilePicture?: string | null;
+  coverPictures?: string[];
   status?: string;
+  customStatusText?: string;
+  customStatusEmoji?: string;
   age?: number;
   phoneNumber?: string;
   gender?: string;

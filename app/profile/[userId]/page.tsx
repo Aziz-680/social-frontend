@@ -61,10 +61,17 @@ export default function PublicProfilePage() {
   return (
     <div className="profile-column">
       <section className="profile-card">
-        <div className="profile-cover">
-          <span className="cover-orbit cover-orbit-one" />
-          <span className="cover-orbit cover-orbit-two" />
-          <span className="cover-caption">A little of everything that makes you, you</span>
+        <div className={`profile-cover${profile.coverPictures?.[0] ? " has-cover-photo" : ""}`}>
+          {profile.coverPictures?.[0] ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={profile.coverPictures[0]} alt="Profile cover" className="cover-photo" />
+          ) : (
+            <>
+              <span className="cover-orbit cover-orbit-one" />
+              <span className="cover-orbit cover-orbit-two" />
+              <span className="cover-caption">A little of everything that makes you, you</span>
+            </>
+          )}
         </div>
         <div className="profile-identity">
           <Avatar user={profile} size="large" />

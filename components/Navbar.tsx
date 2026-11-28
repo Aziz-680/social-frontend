@@ -7,11 +7,10 @@ import { usePathname, useRouter } from "next/navigation";
 import authService from "@/services/AuthService";
 import type { User } from "@/lib/types";
 import { notifyError, notifySuccess } from "@/lib/notifications";
-import Avatar from "./Avatar";
+import AccountPresenceMenu from "./AccountPresenceMenu";
 import FriendRequestsModal from "./FriendRequestsModal";
 import Icon from "./Icon";
 import NotificationCenter from "./NotificationCenter";
-import StatusSelector from "./StatusSelector";
 import ThemeToggle from "./ThemeToggle";
 
 const publicRoutes = ["/", "/login", "/register"];
@@ -39,23 +38,17 @@ export default function Navbar() {
     }
 
     const handleSessionExpired = () => router.replace("/login?sessionExpired=1");
-    const handleStatusUpdated = (event: Event) => {
-      const status = (event as CustomEvent<{ status: string }>).detail?.status;
-      if (status) setUser((current) => current ? { ...current, status } : current);
-    };
     const handleProfileUpdated = (event: Event) => {
       const updatedUser = (event as CustomEvent<User>).detail;
       if (updatedUser) setUser(updatedUser);
     };
 
     window.addEventListener("social:session-expired", handleSessionExpired);
-    window.addEventListener("social:status-updated", handleStatusUpdated);
     window.addEventListener("social:profile-updated", handleProfileUpdated);
 
     return () => {
       active = false;
       window.removeEventListener("social:session-expired", handleSessionExpired);
-      window.removeEventListener("social:status-updated", handleStatusUpdated);
       window.removeEventListener("social:profile-updated", handleProfileUpdated);
     };
   }, [pathname, router]);
@@ -117,16 +110,7 @@ export default function Navbar() {
           </nav>
 
           <div className="header-account">
-            {user && (
-              <Link
-                href="/profile"
-                className="account-link"
-                aria-label="Open your profile"
-              >
-                <Avatar user={user} size="small" />
-                <span className="account-name-status">{user.firstName}</span>
-              </Link>
-            )}
+            {user && <AccountPresenceMenu user={user} />}
             <button
               className="logout-button"
               disabled={isLoggingOut}
@@ -143,15 +127,6 @@ export default function Navbar() {
       <div className="floating-theme-control">
         <ThemeToggle />
       </div>
-      {user && (
-        <div className="floating-status-control" aria-label="Your status">
-          <StatusSelector
-            currentStatus={user.status}
-            onStatusChange={(status) => setUser((current) => current ? { ...current, status } : current)}
-          />
-        </div>
-      )}
-
       <nav className="mobile-nav" aria-label="Mobile navigation">
         <Link href="/feed" aria-label="Home"><Icon name="home" /></Link>
         <Link href="/search" aria-label="Search"><Icon name="search" /></Link>

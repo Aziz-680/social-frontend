@@ -11,7 +11,6 @@ import { notifyError, notifySuccess } from "@/lib/notifications";
 import Avatar from "@/components/Avatar";
 import Icon from "@/components/Icon";
 import PostCard from "@/components/PostCard";
-import StatusSelector from "@/components/StatusSelector";
 
 const emptyPagination: Pagination = { totalItems: 0, currentPage: 0, totalPages: 0, limit: 5 };
 
@@ -32,9 +31,13 @@ export default function ProfilePage() {
   const [isSaving, setIsSaving] = useState(false);
   const [isSavingExperience, setIsSavingExperience] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
+  const [isUploadingCover, setIsUploadingCover] = useState(false);
+  const [isCoverManagerOpen, setIsCoverManagerOpen] = useState(false);
+  const [isUpdatingCover, setIsUpdatingCover] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const coverInputRef = useRef<HTMLInputElement>(null);
   const postImageInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -109,6 +112,7 @@ export default function ProfilePage() {
       const updated = await userService.updateProfile({ firstName: firstName.trim(), lastName: lastName.trim() });
       setUser(updated);
       setIsEditing(false);
+      setIsCoverManagerOpen(false);
       notifySuccess("Your profile has been updated.");
     } catch (saveError) {
       notifyError(saveError, "Your profile couldn't be updated.");
@@ -146,6 +150,61 @@ export default function ProfilePage() {
       notifyError(removeError, "Your profile photo couldn't be removed.");
     } finally {
       setIsUploading(false);
+    }
+  };
+
+  const uploadCover = async (file?: File) => {
+    if (!file) return;
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+      notifyError(new Error("Choose a JPG, PNG, or WebP image."), "This cover image type isn't supported.");
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      notifyError(new Error("Cover images must be 5 MB or smaller."), "This cover image is too large.");
+      return;
+    }
+
+    setIsUploadingCover(true);
+    try {
+      const updated = await userService.uploadCover(file);
+      setUser(updated);
+      window.dispatchEvent(new CustomEvent("social:profile-updated", { detail: updated }));
+      notifySuccess("Your cover photo has been added.");
+    } catch (uploadError) {
+      notifyError(uploadError, "Your cover photo couldn't be uploaded.");
+    } finally {
+      setIsUploadingCover(false);
+      if (coverInputRef.current) coverInputRef.current.value = "";
+    }
+  };
+
+  const selectCover = async (coverPicture: string) => {
+    if (!user || user.coverPictures?.[0] === coverPicture) return;
+    const coverPictures = [coverPicture, ...(user.coverPictures ?? []).filter((cover) => cover !== coverPicture)];
+    setIsUpdatingCover(true);
+    try {
+      const updated = await userService.updateProfile({ coverPictures });
+      setUser(updated);
+      window.dispatchEvent(new CustomEvent("social:profile-updated", { detail: updated }));
+      notifySuccess("Your profile cover has been changed.");
+    } catch (coverError) {
+      notifyError(coverError, "Your cover couldn't be changed.");
+    } finally {
+      setIsUpdatingCover(false);
+    }
+  };
+
+  const removeCover = async (coverPicture: string) => {
+    setIsUpdatingCover(true);
+    try {
+      const updated = await userService.removeCover(coverPicture);
+      setUser(updated);
+      window.dispatchEvent(new CustomEvent("social:profile-updated", { detail: updated }));
+      notifySuccess("Your cover photo has been removed.");
+    } catch (coverError) {
+      notifyError(coverError, "Your cover photo couldn't be removed.");
+    } finally {
+      setIsUpdatingCover(false);
     }
   };
 
@@ -187,6 +246,12 @@ export default function ProfilePage() {
     setPosts((current) => current.map((post) => post._id === updated._id ? updated : post));
   };
 
+  const startEditing = () => {
+    setFirstName(user?.firstName ?? "");
+    setLastName(user?.lastName ?? "");
+    setIsEditing(true);
+  };
+
   if (isLoading && !user) {
     return <div className="profile-column"><div className="loading-card">Loading your profile…</div></div>;
   }
@@ -195,41 +260,49 @@ export default function ProfilePage() {
     <div className="profile-column">
       {error && <p className="form-error" role="alert">{error}</p>}
       <section className="profile-card">
-        <div className="profile-cover">
-          <span className="cover-orbit cover-orbit-one" />
-          <span className="cover-orbit cover-orbit-two" />
-          <span className="cover-caption">Your network, in one place</span>
+        <div className={`profile-cover${user?.coverPictures?.[0] ? " has-cover-photo" : ""}`}>
+          {user?.coverPictures?.[0] ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={user.coverPictures[0]} alt="Profile cover" className="cover-photo" />
+          ) : (
+            <>
+              <span className="cover-orbit cover-orbit-one" />
+              <span className="cover-orbit cover-orbit-two" />
+              <span className="cover-caption">Your network, in one place</span>
+            </>
+          )}
+          {isEditing && (
+            <button type="button" className="edit-cover-button" onClick={() => setIsCoverManagerOpen(true)} disabled={isUploadingCover || isUpdatingCover}>
+              <Icon name="image" /> Edit cover
+            </button>
+          )}
         </div>
         <div className="profile-identity">
           <div className="profile-avatar-actions">
-            <button
-              className="profile-avatar-button"
-              onClick={() => fileInputRef.current?.click()}
-              disabled={isUploading}
-              aria-label="Change profile photo"
-            >
-              <Avatar user={user} size="large" />
-              <span>{isUploading ? "Uploading…" : "Change photo"}</span>
-            </button>
-            {user?.profilePicture && (
-              <button
-                type="button"
-                className="profile-avatar-remove-button"
-                onClick={() => void removeAvatar()}
-                disabled={isUploading}
-              >
-                Remove photo
-              </button>
+            <Avatar user={user} size="large" />
+            {isEditing && (
+              <div className="profile-photo-controls">
+                <button type="button" className="profile-media-action" onClick={() => fileInputRef.current?.click()} disabled={isUploading}>
+                  <Icon name="image" /> {isUploading ? "Uploading…" : "Change photo"}
+                </button>
+                {user?.profilePicture && (
+                  <button type="button" className="profile-media-action remove" onClick={() => void removeAvatar()} disabled={isUploading}>
+                    Remove
+                  </button>
+                )}
+              </div>
+            )}
+            {isEditing && (
+              <input
+                ref={fileInputRef}
+                className="visually-hidden"
+                type="file"
+                accept="image/*"
+                onChange={(event) => void uploadAvatar(event.target.files?.[0])}
+                aria-label="Choose a profile photo"
+              />
             )}
           </div>
-          <input
-            ref={fileInputRef}
-            className="visually-hidden"
-            type="file"
-            accept="image/*"
-            onChange={(event) => void uploadAvatar(event.target.files?.[0])}
-            aria-label="Choose a profile photo"
-          />
           <div className="profile-details">
             {isEditing ? (
               <form className="profile-edit-form" onSubmit={saveProfile}>
@@ -242,7 +315,16 @@ export default function ProfilePage() {
                   <input value={lastName} onChange={(event) => setLastName(event.target.value)} required minLength={2} />
                 </label>
                 <div className="profile-edit-actions">
-                  <button type="button" className="button button-quiet button-small" onClick={() => setIsEditing(false)}>Cancel</button>
+                  <button
+                    type="button"
+                    className="button button-quiet button-small"
+                    onClick={() => {
+                      setIsEditing(false);
+                      setIsCoverManagerOpen(false);
+                      setFirstName(user?.firstName ?? "");
+                      setLastName(user?.lastName ?? "");
+                    }}
+                  >Cancel</button>
                   <button className="button button-primary button-small" disabled={isSaving}>
                     {isSaving ? "Saving…" : "Save profile"}
                   </button>
@@ -257,22 +339,73 @@ export default function ProfilePage() {
             )}
           </div>
           {!isEditing && (
-            <button className="button button-secondary edit-profile-button" onClick={() => setIsEditing(true)}>
+            <button className="button button-secondary edit-profile-button" onClick={startEditing}>
               Edit profile
             </button>
           )}
         </div>
         <div className="profile-subnav">
           <span className="profile-subnav-active">Posts</span>
-          <div className="profile-status">
-            <span>Profile status</span>
-            <StatusSelector
-              currentStatus={user?.status}
-              onStatusChange={(status) => setUser((current) => current ? { ...current, status } : current)}
-            />
-          </div>
         </div>
       </section>
+
+      {isCoverManagerOpen && isEditing && (
+        <div className="modal-backdrop" role="presentation" onMouseDown={(event) => {
+          if (event.target === event.currentTarget) setIsCoverManagerOpen(false);
+        }}>
+          <section className="request-modal cover-manager-modal" role="dialog" aria-modal="true" aria-labelledby="cover-manager-title">
+            <div className="modal-heading">
+              <div>
+                <h2 id="cover-manager-title">Customize your cover</h2>
+                <p>Add up to 8 cover photos and choose which one appears on your profile.</p>
+              </div>
+              <button type="button" className="icon-button" onClick={() => setIsCoverManagerOpen(false)} aria-label="Close cover manager">
+                <Icon name="close" />
+              </button>
+            </div>
+            <div className="cover-manager-content">
+              {(user?.coverPictures?.length ?? 0) > 0 ? (
+                <div className="cover-gallery">
+                  {user?.coverPictures?.map((coverPicture, index) => (
+                    <article className={`cover-gallery-card${index === 0 ? " active" : ""}`} key={coverPicture}>
+                      <button type="button" className="cover-gallery-select" onClick={() => void selectCover(coverPicture)} disabled={isUpdatingCover}>
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={coverPicture} alt={`Saved cover ${index + 1}`} />
+                        <span>{index === 0 ? "Current cover" : "Use this cover"}</span>
+                      </button>
+                      <button type="button" className="cover-gallery-remove" onClick={() => void removeCover(coverPicture)} disabled={isUpdatingCover} aria-label={`Delete saved cover ${index + 1}`}>
+                        <Icon name="close" />
+                      </button>
+                    </article>
+                  ))}
+                </div>
+              ) : (
+                <div className="cover-manager-empty">
+                  <Icon name="image" />
+                  <strong>No cover photos yet</strong>
+                  <span>Add a wide photo to personalize your profile.</span>
+                </div>
+              )}
+              <input
+                ref={coverInputRef}
+                className="visually-hidden"
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                onChange={(event) => void uploadCover(event.target.files?.[0])}
+                aria-label="Choose a cover photo"
+              />
+              <button
+                type="button"
+                className="button button-secondary cover-add-button"
+                onClick={() => coverInputRef.current?.click()}
+                disabled={isUploadingCover || isUpdatingCover || (user?.coverPictures?.length ?? 0) >= 8}
+              >
+                <Icon name="plus" /> {isUploadingCover ? "Adding photo…" : "Add cover photo"}
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
 
       <section className="experience-section">
         <div className="profile-section-title">

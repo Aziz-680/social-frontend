@@ -2,7 +2,7 @@ import { apiClient } from "./apiClient";
 import type { User, WorkExperience } from "@/lib/types";
 
 export type ProfileUpdate = Partial<
-  Pick<User, "firstName" | "lastName" | "age" | "phoneNumber" | "gender" | "status" | "profilePicture">
+  Pick<User, "firstName" | "lastName" | "age" | "phoneNumber" | "gender" | "status" | "profilePicture" | "coverPictures" | "customStatusText" | "customStatusEmoji">
 > & { workExperience?: WorkExperience[] };
 
 class UserService {
@@ -32,6 +32,18 @@ class UserService {
     const formData = new FormData();
     formData.append("profilePicture", file);
     const response = await apiClient.post("/user/upload-avatar", formData);
+    return response.data.data;
+  };
+
+  uploadCover = async (file: File): Promise<User> => {
+    const formData = new FormData();
+    formData.append("coverPicture", file);
+    const response = await apiClient.post("/user/upload-cover", formData);
+    return response.data.data;
+  };
+
+  removeCover = async (coverPicture: string): Promise<User> => {
+    const response = await apiClient.delete("/user/cover", { data: { coverPicture } });
     return response.data.data;
   };
 

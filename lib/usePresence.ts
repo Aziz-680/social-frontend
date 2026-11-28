@@ -3,7 +3,16 @@
 import { useSyncExternalStore } from "react";
 import chatService from "@/services/ChatService";
 
-const onlineUsers = new Set<string>();
+export type PresenceState = "active" | "away" | "offline";
+export type PresenceSnapshot = {
+  state: PresenceState;
+  customStatusText: string;
+  customStatusEmoji: string;
+  ready: boolean;
+};
+
+const offlinePresence: PresenceSnapshot = { state: "offline", customStatusText: "", customStatusEmoji: "", ready: false };
+const presenceByUser = new Map<string, PresenceSnapshot>();
 const subscribedUsers = new Set<string>();
 const listeners = new Set<() => void>();
 let socketListenersAttached = false;
@@ -12,11 +21,17 @@ function notify() {
   for (const listener of listeners) listener();
 }
 
-function setPresence(userId: string, isOnline: boolean) {
-  const wasOnline = onlineUsers.has(userId);
-  if (isOnline) onlineUsers.add(userId);
-  else onlineUsers.delete(userId);
-  if (wasOnline !== isOnline) notify();
+function setPresence(userId: string, update: Partial<PresenceSnapshot>) {
+  const previous = presenceByUser.get(userId) ?? offlinePresence;
+  const next = { ...previous, ready: true, ...update };
+  if (
+    previous.state === next.state &&
+    previous.customStatusText === next.customStatusText &&
+    previous.customStatusEmoji === next.customStatusEmoji &&
+    previous.ready === next.ready
+  ) return;
+  presenceByUser.set(userId, next);
+  notify();
 }
 
 function subscribeToPresence(userId: string, listener: () => void) {
@@ -26,19 +41,41 @@ function subscribeToPresence(userId: string, listener: () => void) {
   const socket = chatService.socket;
   if (!socketListenersAttached) {
     socketListenersAttached = true;
-    socket.on("presence:update", (payload: { userId?: string; isOnline?: boolean }) => {
-      if (payload.userId) setPresence(payload.userId, Boolean(payload.isOnline));
+    socket.on("presence:update", (payload: {
+      userId?: string;
+      status?: PresenceState;
+      customStatusText?: string;
+      customStatusEmoji?: string;
+    }) => {
+      if (!payload.userId) return;
+      setPresence(payload.userId, {
+        ...(payload.status ? { state: payload.status } : {}),
+        ...(payload.customStatusText !== undefined ? { customStatusText: payload.customStatusText } : {}),
+        ...(payload.customStatusEmoji !== undefined ? { customStatusEmoji: payload.customStatusEmoji } : {}),
+      });
     });
-    socket.on("presence:snapshot", (payload: { userIds?: string[]; onlineUserIds?: string[] }) => {
-      const online = new Set(payload.onlineUserIds ?? []);
-      for (const id of payload.userIds ?? []) setPresence(id, online.has(id));
+    socket.on("presence:snapshot", (payload: {
+      userIds?: string[];
+      statuses?: Record<string, PresenceState>;
+      customStatuses?: Record<string, { text?: string; emoji?: string }>;
+    }) => {
+      for (const id of payload.userIds ?? []) {
+        const custom = payload.customStatuses?.[id];
+        setPresence(id, {
+          state: payload.statuses?.[id] ?? "offline",
+          customStatusText: custom?.text ?? "",
+          customStatusEmoji: custom?.emoji ?? "",
+        });
+      }
     });
     socket.on("connect", () => {
       if (subscribedUsers.size) socket.emit("presence:subscribe", { userIds: [...subscribedUsers] });
     });
     socket.on("disconnect", () => {
-      if (onlineUsers.size === 0) return;
-      onlineUsers.clear();
+      if (presenceByUser.size === 0) return;
+      for (const [id, presence] of presenceByUser) {
+        presenceByUser.set(id, { ...presence, state: "offline" });
+      }
       notify();
     });
   }
@@ -50,7 +87,7 @@ function subscribeToPresence(userId: string, listener: () => void) {
 export default function usePresence(userId?: string) {
   return useSyncExternalStore(
     (listener) => subscribeToPresence(userId ?? "", listener),
-    () => Boolean(userId && onlineUsers.has(userId)),
-    () => false,
+    () => userId ? presenceByUser.get(userId) ?? offlinePresence : offlinePresence,
+    () => offlinePresence,
   );
 }
